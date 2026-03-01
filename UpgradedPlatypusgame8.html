@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Side-Scrolling Platypus Quiz</title>
+
+<style>
+
+/* PAGE */
+body{
+margin:0;
+font-family:Arial;
+overflow:hidden;
+background:#87CEEB;
+}
+
+/* VIEWPORT */
+#viewport{
+width:1200px;
+height:500px;
+overflow:hidden;
+margin:auto;
+border:4px solid black;
+margin-top:20px;
+position:relative;
+}
+
+/* WORLD */
+#world{
+width:5000px;
+height:500px;
+position:relative;
+}
+
+/* SKY */
+#sky{
+position:absolute;
+width:100%;
+height:100%;
+background:linear-gradient(#87CEEB,#bde0fe);
+z-index:0;
+}
+
+/* CLOUD CONTAINER */
+#clouds{
+position:absolute;
+width:5000px;
+height:100%;
+z-index:1;
+pointer-events:none;
+}
+
+/* CLOUD IMAGE */
+.cloud{
+position:absolute;
+opacity:0.9;
+}
+
+/* BACKGROUND */
+#background{
+position:absolute;
+bottom:80px;
+width:100%;
+height:320px;
+background-repeat:repeat-x;
+background-size:auto 100%;
+z-index:1;
+}
+
+/* GROUND */
+#ground{
+position:absolute;
+bottom:0;
+width:5000px;
+height:80px;
+background-image:url("https://thumbs.dreamstime.com/b/australian-desert-sand-texture-15623448.jpg");
+background-repeat:repeat;
+background-size:auto 80px;
+z-index:2;
+}
+
+/* RIVER */
+#river{
+position:absolute;
+left:4600px;
+bottom:0;
+width:400px;
+height:80px;
+background:linear-gradient(to right,#1e90ff,#00bfff);
+z-index:3;
+}
+
+/* PLAYER */
+#player{
+position:absolute;
+bottom:80px;
+left:100px;
+width:120px;
+height:80px;
+object-fit:contain;
+z-index:4;
+}
+
+.walk{
+animation:walk 0.4s infinite alternate;
+}
+
+@keyframes walk{
+from{transform:translateY(0px);}
+to{transform:translateY(-5px);}
+}
+
+/* QUIZ PANEL */
+#quiz{
+position:fixed;
+bottom:0;
+left:0;
+width:100%;
+background:white;
+padding:15px;
+text-align:center;
+box-shadow:0 -4px 10px rgba(0,0,0,0.2);
+z-index:1000;
+}
+
+button{
+display:block;
+margin:10px auto;
+padding:10px;
+width:60%;
+font-size:16px;
+cursor:pointer;
+}
+
+</style>
+</head>
+
+<body>
+
+<h2 style="text-align:center;">
+Group 1 Interactive Test: Help the Platypus Get to the Water!
+</h2>
+
+<div id="viewport">
+<div id="world">
+
+<div id="sky"></div>
+
+<!-- CLOUDS -->
+<div id="clouds"></div>
+
+<div id="background"></div>
+
+<img id="player"
+src="https://png.pngtree.com/png-vector/20241225/ourmid/pngtree-a-wonderful-platypus-animal-with-soled-background-png-image_14847616.png">
+
+<div id="ground"></div>
+<div id="river"></div>
+
+</div>
+</div>
+
+<div id="quiz">
+<h2 id="question"></h2>
+<div id="answers"></div>
+<p id="result"></p>
+<p id="lives">Lives: ❤️❤️❤️</p>
+</div>
+
+<button id="retryBtn" onclick="restartGame()" style="display:none;">
+Try Again
+</button>
+
+<script>
+
+/* ---------------- CLOUD SYSTEM ---------------- */
+
+let clouds = [];
+
+function generateClouds(){
+const container = document.getElementById("clouds");
+container.innerHTML="";
+clouds=[];
+
+const cloudCount=Math.floor(Math.random()*10)+5; // 5-14 clouds
+
+for(let i=0;i<cloudCount;i++){
+const cloud=document.createElement("img");
+cloud.src="https://static.vecteezy.com/system/resources/thumbnails/057/186/166/small/fluffy-white-cloud-formation-with-soft-texture-and-depth-ideal-for-backgrounds-png.png";
+cloud.classList.add("cloud");
+
+const size=Math.floor(Math.random()*150)+250;
+cloud.style.width=size+"px";
+
+const randomTop=Math.floor(Math.random()*200)+2;
+cloud.style.top=randomTop+"px";
+
+let randomLeft=Math.floor(Math.random()*5000);
+cloud.style.left=randomLeft+"px";
+
+container.appendChild(cloud);
+
+// Store cloud data for animation
+clouds.push({
+element: cloud,
+x: randomLeft,
+speed: Math.random()*0.4+0.2 // random slow speed
+});
+}
+}
+
+function animateClouds(){
+clouds.forEach(c=>{
+c.x += c.speed;
+
+if(c.x > 5000){
+c.x = -400; // reset to left side
+}
+
+c.element.style.left = c.x + "px";
+});
+
+requestAnimationFrame(animateClouds);
+}
+
+/* ---------------- GAME CODE ---------------- */
+
+let lives = 3;
+let currentQuestion = 0;
+let playerX = 100;
+let worldX = 0;
+
+const player = document.getElementById("player");
+const world = document.getElementById("world");
+
+const questions = [
+{q:"What type of animal is a platypus?",a:["Mammal","Reptile","Fish","Bird"],correct:0},
+{q:"Where do platypuses live?",a:["Australia","Japan","Canada","Brazil"],correct:0},
+{q:"What special thing do platypuses do?",a:["Lay eggs","Fly","Hibernate forever","Glow"],correct:0},
+{q:"What sense helps them hunt underwater?",a:["Electroreception","Laser vision","Super smell","Telepathy"],correct:0},
+{q:"What is their tail like?",a:["Beaver tail","Lion tail","Snake tail","Horse tail"],correct:0},
+{q:"Are platypuses venomous?",a:["Yes (males are venomous)","No","Only babies","Only females"],correct:0},
+{q:"What covers a platypus body?",a:["Fur","Scales","Feathers","Shell"],correct:0},
+{q:"What is a baby platypus called?",a:["Puggle","Cub","Pup","Chick"],correct:0},
+{q:"What shape is a platypus bill?",a:["Duck-like","Sharp beak","Hooked beak","Pointed nose"],correct:0},
+{q:"What do platypuses mostly eat?",a:["Insects and worms","Grass","Fruits","Fish only"],correct:0},
+{q:"How do platypuses swim?",a:["Webbed feet","Wings","Tail only","Fins"],correct:0},
+{q:"Platypuses are one of the few mammals that?",a:["Lay eggs","Live forever","Fly","Glow"],correct:0},
+{q:"Platypuses belong to which group?",a:["Monotremes","Reptiles","Birds","Fish"],correct:0}
+];
+
+const finishLine = 4600;
+const totalTravel = finishLine - 100;
+const movePerQuestion = totalTravel / questions.length;
+
+function shuffleArray(array){
+let shuffled=[...array];
+for(let i=shuffled.length-1;i>0;i--){
+let j=Math.floor(Math.random()*(i+1));
+[shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]];
+}
+return shuffled;
+}
+
+function showQuestion(){
+if(currentQuestion>=questions.length){
+document.getElementById("question").innerHTML="🌊 The platypus reached the river!";
+document.getElementById("answers").innerHTML="";
+document.getElementById("retryBtn").style.display="block";
+return;
+}
+
+let q=questions[currentQuestion];
+document.getElementById("question").innerText=q.q;
+
+let correctAnswer=q.a[q.correct];
+let shuffledAnswers=shuffleArray(q.a);
+
+let html="";
+shuffledAnswers.forEach(choice=>{
+let isCorrect=choice===correctAnswer;
+html+=`<button onclick="checkAnswer(${isCorrect})">${choice}</button>`;
+});
+document.getElementById("answers").innerHTML=html;
+}
+
+function checkAnswer(isCorrect){
+if(isCorrect){
+document.getElementById("result").innerHTML="✅ Correct!";
+moveForward();
+currentQuestion++;
+}else{
+lives--;
+document.getElementById("result").innerHTML="❌ Wrong!";
+updateLives();
+}
+
+if(lives<=0){
+gameOver();
+return;
+}
+
+setTimeout(showQuestion,800);
+}
+
+function moveForward(){
+player.classList.add("walk");
+let targetX = playerX + movePerQuestion;
+
+let interval = setInterval(()=>{
+playerX += 6;
+
+if(playerX >= targetX){
+clearInterval(interval);
+player.classList.remove("walk");
+}
+
+if(playerX > 600){
+worldX = -(playerX - 600);
+if(worldX < -(finishLine - 600)){
+worldX = -(finishLine - 600);
+}
+world.style.transform = "translateX("+worldX+"px)";
+}
+
+player.style.left = playerX+"px";
+
+},16);
+}
+
+function updateLives(){
+let hearts="";
+for(let i=0;i<lives;i++) hearts+="❤️";
+document.getElementById("lives").innerHTML="Lives: "+hearts;
+}
+
+function gameOver(){
+document.getElementById("question").innerHTML="💀 Game Over!";
+document.getElementById("answers").innerHTML="";
+document.getElementById("retryBtn").style.display="block";
+}
+
+function restartGame(){
+lives=3;
+currentQuestion=0;
+playerX=100;
+worldX=0;
+player.style.left=playerX+"px";
+world.style.transform="translateX(0px)";
+document.getElementById("result").innerHTML="";
+updateLives();
+document.getElementById("retryBtn").style.display="none";
+generateClouds();
+showQuestion();
+}
+
+/* INITIALIZE */
+generateClouds();
+animateClouds();
+showQuestion();
+
+</script>
+
+</body>
+</html>
